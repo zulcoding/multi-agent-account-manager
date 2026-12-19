@@ -3429,6 +3429,8 @@ mod tests {
     assert_ne!(fork_approval_binding("id1", "shell rm"), fork_approval_binding("id1", "shell ls"));
     assert_ne!(fork_approval_binding("id1", "shell ls"), fork_approval_binding("id2", "shell ls"));
     assert_eq!(fork_approval_binding("id1", "shell ls").len(), 64);
+    // Same display text, different structured args must bind differently.
+    assert_ne!(fork_approval_binding("mcp", "{\"tool\":\"x\",\"args\":{\"a\":1}}"), fork_approval_binding("mcp", "{\"tool\":\"x\",\"args\":{\"a\":2}}"));
   }
 
   #[test]

@@ -960,7 +960,9 @@ where
         classify_tool_risk(&tool_name, &args_val)
       };
       let summary = if let Some(ref b) = mcp_binding {
-        format!("MCP 工具 [{}]：{}", b.server.name, b.remote_name)
+        // Bind approval to structured tool+arguments, not display text alone.
+        let payload = serde_json::json!({"server": b.server.name, "tool": b.remote_name, "args": args_val}).to_string();
+        format!("MCP 工具 [{}]：{} #{}", b.server.name, b.remote_name, &crate::desktop_tools::fork_approval_binding(&tool_name, &payload)[..16])
       } else {
         summarize_tool_call(&tool_name, &args_val)
       };

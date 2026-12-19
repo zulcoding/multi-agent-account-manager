@@ -1411,7 +1411,7 @@ impl SessionManager {
                       true,
                     )
                     .await;
-                  Ok(rx.await.unwrap_or_else(|_| "deny".to_string()))
+                  Ok(tokio::time::timeout(std::time::Duration::from_secs(300), rx).await.ok().and_then(|r| r.ok()).unwrap_or_else(|| "deny".to_string()))
                 })
               },
             )
