@@ -1862,9 +1862,7 @@ impl SessionManager {
                 let uuid_in = uuid_ap.clone();
                 let mid_in = mid_ap.clone();
                 Box::pin(async move {
-                  let rx = crate::desktop_tools::register_approval_waiter(
-                    req.approval_id.clone(),
-                  );
+                  let rx = crate::desktop_tools::register_approval_waiter(req.approval_id.clone(), &req.summary);
                   mgr_in
                     .update_direct_reply(
                       &app_in,

@@ -1398,7 +1398,7 @@ impl SessionManager {
                 let mid_in = mid_ap.clone();
                 Box::pin(async move {
                   let rx =
-                    crate::desktop_tools::register_approval_waiter(req.approval_id.clone());
+                    crate::desktop_tools::register_approval_waiter(req.approval_id.clone(), &req.summary);
                   let _ = mgr_in
                     .update_group_message_approval_state(
                       &app_in,

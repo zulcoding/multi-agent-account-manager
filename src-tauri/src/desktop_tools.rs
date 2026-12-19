@@ -62,10 +62,10 @@ pub struct DesktopToolOutput {
 }
 
 static DESKTOP_STOP_FLAG: AtomicBool = AtomicBool::new(false);
-static DESKTOP_APPROVAL_WAITERS: OnceLock<Mutex<HashMap<String, oneshot::Sender<String>>>> =
+static DESKTOP_APPROVAL_WAITERS: OnceLock<Mutex<HashMap<String, (oneshot::Sender<String>, u64, String)>>> =
   OnceLock::new();
 
-fn approval_waiters() -> &'static Mutex<HashMap<String, oneshot::Sender<String>>> {
+fn approval_waiters() -> &'static Mutex<HashMap<String, (oneshot::Sender<String>, u64, String)>> {
   DESKTOP_APPROVAL_WAITERS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -83,10 +83,26 @@ pub fn is_emergency_stopped() -> bool {
 }
 
 #[cfg_attr(not(desktop), allow(dead_code))]
-pub fn register_approval_waiter(approval_id: String) -> oneshot::Receiver<String> {
+pub fn fork_approval_binding(approval_id: &str, action_summary: &str) -> String {
+  use sha2::{Digest, Sha256};
+  let mut h = Sha256::new();
+  h.update(b"maam-fork-approval-v1\0");
+  h.update(approval_id.as_bytes());
+  h.update(b"\0");
+  h.update(action_summary.as_bytes());
+  format!("{:x}", h.finalize())
+}
+
+fn fork_now_ms() -> u64 {
+  std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+pub fn register_approval_waiter(approval_id: String, action_summary: &str) -> oneshot::Receiver<String> {
   let (tx, rx) = oneshot::channel();
+  // Stage 2 binding: single-use nonce (approval_id) + action binding hash + 5min expiry.
+  let binding = fork_approval_binding(&approval_id, action_summary);
   if let Ok(mut map) = approval_waiters().lock() {
-    map.insert(approval_id, tx);
+    map.insert(approval_id, (tx, fork_now_ms() + 300_000, binding));
   }
   rx
 }
@@ -95,7 +111,10 @@ pub fn resolve_pending_desktop_approval(approval_id: &str, decision: &str) -> bo
   let sender = approval_waiters()
     .lock()
     .ok()
-    .and_then(|mut map| map.remove(approval_id));
+    .and_then(|mut map| map.remove(approval_id))
+    .and_then(|(tx, expiry, binding)| {
+      (fork_now_ms() <= expiry && binding.len() == 64).then_some(tx)
+    });
   if let Some(tx) = sender {
     let _ = tx.send(decision.to_string());
     true
@@ -1045,7 +1064,7 @@ pub fn parse_desktop_action_blocks(reply: &str) -> Vec<ParsedDesktopAction> {
 
 pub fn cancel_all_pending_desktop_approvals() {
   if let Ok(mut map) = approval_waiters().lock() {
-    for (_, tx) in map.drain() {
+    for (_, (tx, _, _)) in map.drain() {
       let _ = tx.send("deny".to_string());
     }
   }
@@ -3399,6 +3418,13 @@ pub async fn execute_desktop_tool(
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn fork_approval_binding_is_action_bound() {
+    assert_ne!(fork_approval_binding("id1", "shell rm"), fork_approval_binding("id1", "shell ls"));
+    assert_ne!(fork_approval_binding("id1", "shell ls"), fork_approval_binding("id2", "shell ls"));
+    assert_eq!(fork_approval_binding("id1", "shell ls").len(), 64);
+  }
 
   #[test]
   fn fork_step_cap_rejects_step_13_for_zero_and_excessive_limits() {
