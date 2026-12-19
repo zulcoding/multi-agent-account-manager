@@ -57,12 +57,12 @@ jobs:
             pid=$!
             ready=0
             for i in $(seq 1 30); do
-              if [ -f /tmp/maam-data/com.ldjx.accountmanager/accounts.db ] && xdotool search --onlyvisible --name "." >/dev/null 2>&1; then ready=1; break; fi
+              if [ -f /tmp/maam-data/com.ldjx.accountmanager/accounts.db ] && xdotool search --onlyvisible --class "." >/dev/null 2>&1; then ready=1; break; fi
               kill -0 $pid 2>/dev/null || break
               sleep 1
             done
             echo "ui_ready=$ready"
-            xdotool search --onlyvisible --name "." getwindowname %@ 2>/dev/null || true
+            echo windows:; xdotool search --onlyvisible --class "." getwindowname %@ 2>/dev/null || true; ls -la /tmp/maam-data/com.ldjx.accountmanager/ 2>/dev/null || echo no-data-dir
             kill -TERM $pid 2>/dev/null || true
             wait $pid 2>/dev/null; echo "app_exit=$?"
             cat /tmp/maam-smoke.log || true
