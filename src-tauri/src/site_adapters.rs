@@ -9,15 +9,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use uuid::Uuid;
 
-const RAW_SERVER_URL: &str = match option_env!("DIEHAO_SERVER_URL") {
-  Some(v) => v,
-  None => "",
-};
+const RAW_SERVER_URL: &str = ""; // Fork Stage 1: author server stripped
 
-const PRO_PUBLIC_KEY_B64: &str = match option_env!("DIEHAO_PRO_PUBLIC_KEY_B64") {
-  Some(v) => v,
-  None => "",
-};
+const PRO_PUBLIC_KEY_B64: &str = "";
 
 const ADAPTER_SIGN_PREFIX: &str = "DHADP1";
 

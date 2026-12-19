@@ -1015,7 +1015,9 @@ impl SessionManager {
     app: &AppHandle,
     mut next: crate::storage::ComputerUseSettings,
   ) -> Result<ManagerSnapshot, String> {
-    next.max_steps = next.max_steps.clamp(0, 100);
+    next.approval_mode = crate::storage::ComputerUseApprovalMode::AlwaysAsk;
+    next.allow_remote_control = false;
+    next.max_steps = if next.max_steps == 0 { 12 } else { next.max_steps.min(12) };
     next.app_blocklist = next
       .app_blocklist
       .into_iter()

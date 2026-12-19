@@ -477,7 +477,8 @@ pub fn set_telemetry_enabled(enabled: bool) {
 }
 
 pub fn is_telemetry_enabled() -> bool {
-  TELEMETRY_ENABLED.load(Ordering::Relaxed)
+  // Fork Stage 1 compile gate: telemetry can never send, regardless of settings.
+  false
 }
 
 fn format_log_line(level: &str, category: &str, message: &str) -> String {

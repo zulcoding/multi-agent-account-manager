@@ -3009,16 +3009,16 @@ async fn reset_site_adapter_overrides(
 }
 
 #[tauri::command]
-async fn check_for_updates(app: AppHandle) -> Result<UpdateCheckResult, String> {
-  updater::check_for_updates(&app).await
+async fn check_for_updates(_app: AppHandle) -> Result<UpdateCheckResult, String> {
+  Err("Updater disabled in this fork (Stage 1 strip)".to_string())
 }
 
 #[tauri::command]
 async fn download_and_install_update(
-  app: AppHandle,
-  request: InstallUpdateRequest,
+  _app: AppHandle,
+  _request: InstallUpdateRequest,
 ) -> Result<InstallUpdateOutcome, String> {
-  updater::download_and_install_update(&app, request).await
+  Err("Updater disabled in this fork (Stage 1 strip)".to_string())
 }
 
 #[tauri::command]
@@ -3027,13 +3027,13 @@ async fn open_external_url(app: AppHandle, url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn get_community_qr(force: Option<bool>) -> Result<updater::CommunityQrInfo, String> {
-  updater::fetch_community_qr(force.unwrap_or(false)).await
+async fn get_community_qr(_force: Option<bool>) -> Result<updater::CommunityQrInfo, String> {
+  Err("Author server disabled in this fork (Stage 1 strip)".to_string())
 }
 
 #[tauri::command]
-async fn get_special_thanks(force: Option<bool>) -> Result<updater::SpecialThanksInfo, String> {
-  updater::fetch_special_thanks(force.unwrap_or(false)).await
+async fn get_special_thanks(_force: Option<bool>) -> Result<updater::SpecialThanksInfo, String> {
+  Err("Author server disabled in this fork (Stage 1 strip)".to_string())
 }
 
 #[tauri::command]
