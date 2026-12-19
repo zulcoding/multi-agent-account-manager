@@ -342,7 +342,8 @@ impl SessionManager {
       cfg.enabled = enabled;
       cfg.port = port;
       cfg.max_agent_steps = clamped_steps;
-      cfg.require_approval_for_sensitive = require_approval_for_sensitive;
+      cfg.require_approval_for_sensitive = true; // DUMMY_ONLY runtime enforcement
+      let _ = require_approval_for_sensitive;
       if regenerate_token || (enabled && cfg.token.trim().is_empty()) {
         cfg.token = crate::browser_bridge::generate_bridge_token();
       }

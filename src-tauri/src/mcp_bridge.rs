@@ -1037,12 +1037,37 @@ async fn read_http_request(stream: &mut TcpStream) -> Result<(String, HashMap<St
   Ok((req_line, headers, body))
 }
 
+fn fork_parse_authority(authority: &str) -> Option<String> {
+  let authority = authority.trim();
+  if authority.is_empty() || authority.contains(['/', '?', '#', '@', ' ', '\\']) { return None; }
+  let (host, port) = if let Some(rest) = authority.strip_prefix("[::1]") {
+    ("::1", rest.strip_prefix(':'))
+  } else if let Some((h, p)) = authority.rsplit_once(':') {
+    (h, Some(p))
+  } else { (authority, None) };
+  if let Some(p) = port { if p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit()) || p.parse::<u16>().is_err() { return None; } }
+  let host = host.to_ascii_lowercase();
+  matches!(host.as_str(), "127.0.0.1" | "localhost" | "::1").then_some(host)
+}
+
+fn fork_bridge_host_origin_ok(host: &str, origin: &str) -> bool {
+  if fork_parse_authority(host).is_none() { return false; }
+  if origin.is_empty() { return true; }
+  // Exact loopback http origin only; extension/website origins not trusted.
+  let Some(authority) = origin.strip_prefix("http://") else { return false };
+  fork_parse_authority(authority).is_some()
+}
+
 async fn handle_local_mcp_http(
   mut stream: TcpStream,
   mgr: Arc<SessionManager>,
   expected_token: &str,
 ) -> Result<(), String> {
   let (req_line, headers, body) = read_http_request(&mut stream).await?;
+  if !fork_bridge_host_origin_ok(headers.get("host").map(String::as_str).unwrap_or(""), headers.get("origin").map(String::as_str).unwrap_or("")) {
+    let _ = write_http_response(&mut stream, "403 Forbidden", r#"{"error":"forbidden host/origin"}"#).await;
+    return Ok(());
+  }
   let auth_header = headers.get("authorization").map(String::as_str).unwrap_or("");
   let presented_token = auth_header
     .strip_prefix("Bearer ")
@@ -1174,6 +1199,18 @@ async fn handle_local_mcp_http(
 
 #[cfg(test)]
 mod tests {
+  #[test]
+  fn fork_bridge_host_origin_exact_parse() {
+    assert!(super::fork_bridge_host_origin_ok("127.0.0.1:19732", ""));
+    assert!(super::fork_bridge_host_origin_ok("localhost", "http://127.0.0.1:3000"));
+    assert!(!super::fork_bridge_host_origin_ok("127.0.0.1.evil.com", ""));
+    assert!(!super::fork_bridge_host_origin_ok("127.0.0.1:99999", ""));
+    assert!(!super::fork_bridge_host_origin_ok("evil.com", ""));
+    assert!(!super::fork_bridge_host_origin_ok("127.0.0.1", "http://127.0.0.1.evil.com"));
+    assert!(!super::fork_bridge_host_origin_ok("127.0.0.1", "chrome-extension://abc"));
+    assert!(!super::fork_bridge_host_origin_ok("127.0.0.1", "https://127.0.0.1"));
+  }
+
   use super::*;
 
   #[test]

@@ -3606,7 +3606,13 @@ fn validate_legacy_counts(raw: &Value, store: &AccountsStoreFile) -> Result<(), 
 }
 
 /// Fork policy enforcement for old/explicit stored settings (Dot PR4 P2-1/P3).
+pub const DUMMY_ONLY: bool = true;
+
 pub fn enforce_fork_policy(settings: &mut AppSettings) {
+  // DUMMY_ONLY fork: no auto-approve, no LAN gateway, bridge approval required.
+  settings.auto_approve = false;
+  settings.local_gateway.allow_lan = false;
+  settings.browser_bridge.require_approval_for_sensitive = true;
   settings.telemetry_enabled = false;
   settings.computer_use.approval_mode = ComputerUseApprovalMode::AlwaysAsk;
   settings.computer_use.allow_remote_control = false;
