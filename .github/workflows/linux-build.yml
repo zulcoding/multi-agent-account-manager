@@ -19,7 +19,7 @@ jobs:
       - name: Install Tauri Linux dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libpipewire-0.3-dev libspa-0.2-dev libdbus-1-dev libxkbcommon-dev libwayland-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libpipewire-0.3-dev libspa-0.2-dev libdbus-1-dev libxkbcommon-dev libwayland-dev mold
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -28,6 +28,10 @@ jobs:
       - name: Frontend dependencies
         run: npm ci
       - name: Build Tauri app for Linux (no bundle, no sing-box sidecar yet)
+        env:
+          CARGO_BUILD_JOBS: "2"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          RUSTFLAGS: "-C link-arg=-fuse-ld=mold"
         run: npm run tauri build -- --debug --no-bundle --config '{"bundle":{"externalBin":[]}}'
       - name: Show built binary
         run: |
