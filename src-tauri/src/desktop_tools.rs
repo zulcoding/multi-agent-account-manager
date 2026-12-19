@@ -1285,24 +1285,25 @@ pub fn detect_sensitive_file_path(path: &std::path::Path) -> Option<&'static str
 #[cfg_attr(not(desktop), allow(dead_code))]
 pub fn classify_tool_risk(name: &str, args: &Value) -> DesktopToolRisk {
   match name {
+    // Fork hardening: screenshots, UI trees, and browser fetches can leak
+    // secrets, so they require approval like other high-risk tools.
     "desktop_ui_tree"
     | "desktop_screenshot"
-    | "desktop_browser" => DesktopToolRisk::ReadOnly,
+    | "desktop_browser" => DesktopToolRisk::HighRisk,
     "desktop_send_file" => DesktopToolRisk::HighRisk,
     "desktop_clipboard" => {
       let action = args.get("action").and_then(|v| v.as_str()).unwrap_or("read");
       if matches!(action, "write" | "write_image") {
         DesktopToolRisk::Gui
       } else {
-        DesktopToolRisk::ReadOnly
+        // Clipboard reads can leak secrets.
+        DesktopToolRisk::HighRisk
       }
     }
     "desktop_file" => {
-      if args.get("action").and_then(|v| v.as_str()) == Some("write") {
-        DesktopToolRisk::HighRisk
-      } else {
-        DesktopToolRisk::ReadOnly
-      }
+      // File reads/lists can leak secrets; writes are destructive.
+      let _ = args;
+      DesktopToolRisk::HighRisk
     }
     "desktop_shell" => DesktopToolRisk::HighRisk,
     "desktop_mouse" | "desktop_keyboard" | "desktop_open" => DesktopToolRisk::Gui,

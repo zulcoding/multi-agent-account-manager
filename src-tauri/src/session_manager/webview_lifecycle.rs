@@ -1699,12 +1699,15 @@ impl SessionManager {
       if url.scheme() == "diehao-desktop" {
         use base64::Engine as _;
         let mut req_id = String::new();
-        let mut approved = false;
+        // Fork hardening: a page must never approve its own desktop action.
+        // The `approved` query flag is ignored; approval only comes from the
+        // native manager UI flow.
+        let approved = false;
         let mut payload_b64 = String::new();
         for (k, v) in url.query_pairs() {
           match k.as_ref() {
             "id" => req_id = v.into_owned(),
-            "approved" => approved = v.as_ref() == "1" || v.as_ref() == "true",
+            "approved" => {}
             "payload" => payload_b64 = v.into_owned(),
             _ => {}
           }
