@@ -3651,6 +3651,27 @@ mod tests {
   }
 
   #[test]
+  fn fork_policy_loader_overrides_disposable_legacy_store() {
+    let temp_dir = std::env::temp_dir().join(format!("maam-fork-legacy-{}", super::Uuid::new_v4()));
+    std::fs::create_dir_all(&temp_dir).expect("temp dir");
+    let path = temp_dir.join("accounts.json");
+    std::fs::write(&path, serde_json::json!({
+      "version": STORE_VERSION,
+      "accounts": [],
+      "settings": {
+        "telemetryEnabled": true,
+        "computerUse": {"enabled": true, "approvalMode": "auto_all", "maxSteps": 0, "allowRemoteControl": true}
+      }
+    }).to_string()).expect("write legacy store");
+    let loaded = super::load_or_migrate_store(&path);
+    assert!(!loaded.store.settings.telemetry_enabled);
+    assert_eq!(loaded.store.settings.computer_use.approval_mode, super::ComputerUseApprovalMode::AlwaysAsk);
+    assert!(!loaded.store.settings.computer_use.allow_remote_control);
+    assert_eq!(loaded.store.settings.computer_use.max_steps, 12);
+    let _ = std::fs::remove_dir_all(&temp_dir);
+  }
+
+  #[test]
   fn migrate_proxy_url_accepts_camel_snake_and_malformed_types() {
     let raw = json!({
       "version": 2,
