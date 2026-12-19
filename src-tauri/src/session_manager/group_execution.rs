@@ -1397,8 +1397,9 @@ impl SessionManager {
                 let gid_in = gid_ap.clone();
                 let mid_in = mid_ap.clone();
                 Box::pin(async move {
-                  let rx =
-                    crate::desktop_tools::register_approval_waiter(req.approval_id.clone(), &req.summary);
+                  let approval_id_cleanup = req.approval_id.clone();
+                  let approval_id_cleanup = req.approval_id.clone();
+                  let rx = crate::desktop_tools::register_approval_waiter(req.approval_id.clone(), &req.summary);
                   let _ = mgr_in
                     .update_group_message_approval_state(
                       &app_in,
@@ -1411,7 +1412,10 @@ impl SessionManager {
                       true,
                     )
                     .await;
-                  Ok(tokio::time::timeout(std::time::Duration::from_secs(300), rx).await.ok().and_then(|r| r.ok()).unwrap_or_else(|| "deny".to_string()))
+                  Ok(match tokio::time::timeout(std::time::Duration::from_secs(300), rx).await {
+                    Ok(Ok(d)) => d,
+                    _ => { crate::desktop_tools::resolve_pending_desktop_approval(&approval_id_cleanup, "deny"); "deny".to_string() }
+                  })
                 })
               },
             )
