@@ -3,7 +3,7 @@ name: Linux build (dummy-only trial)
 on:
   workflow_dispatch:
   push:
-    branches: [ci/linux-build, harden/fork-defaults, harden/stage1-strip]
+    branches: [ci/linux-build, harden/fork-defaults, harden/stage1-strip, harden/dot-p3]
 
 permissions:
   contents: read
@@ -33,17 +33,16 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: "0"
           RUSTFLAGS: "-C link-arg=-fuse-ld=mold"
         run: npm run tauri build -- --debug --no-bundle --config '{"bundle":{"externalBin":[]}}'
+      - name: Fork policy regression tests
+        env:
+          CARGO_BUILD_JOBS: "2"
+          RUSTFLAGS: "-C link-arg=-fuse-ld=mold"
+        run: cargo test --manifest-path src-tauri/Cargo.toml fork_ -- --nocapture
       - name: Show built binary
         run: |
           ls -lh src-tauri/target/debug/multi-agent-account-manager
           file src-tauri/target/debug/multi-agent-account-manager
           sha256sum src-tauri/target/debug/multi-agent-account-manager
-      - uses: actions/upload-artifact@v4
-        with:
-          name: multi-agent-account-manager-linux-x86_64
-          path: src-tauri/target/debug/multi-agent-account-manager
-          retention-days: 7
-
       - name: Offline smoke (unprivileged, no network, UI-ready assertion)
         run: |
           mkdir -p /tmp/maam-home /tmp/maam-data
@@ -57,12 +56,12 @@ jobs:
             pid=$!
             ready=0
             for i in $(seq 1 30); do
-              if [ -f /tmp/maam-data/com.ldjx.accountmanager/accounts.db ] && xdotool search --onlyvisible --class "." >/dev/null 2>&1; then ready=1; break; fi
+              if [ -f /tmp/maam-data/com.ldjx.accountmanager/accounts.db ] && xdotool search --onlyvisible --class "multi-agent-account-manager|accountmanager|叠号" >/dev/null 2>&1; then ready=1; break; fi
               kill -0 $pid 2>/dev/null || break
               sleep 1
             done
             echo "ui_ready=$ready"
-            echo windows:; xdotool search --onlyvisible --class "." getwindowname %@ 2>/dev/null || true; ls -la /tmp/maam-data/com.ldjx.accountmanager/ 2>/dev/null || echo no-data-dir
+            echo windows:; xdotool search --onlyvisible --class "." getwindowclassname %@ 2>/dev/null || true; ls -la /tmp/maam-data/com.ldjx.accountmanager/ 2>/dev/null || echo no-data-dir
             kill -TERM $pid 2>/dev/null || true
             wait $pid 2>/dev/null; echo "app_exit=$?"
             cat /tmp/maam-smoke.log || true
@@ -72,3 +71,9 @@ jobs:
           chmod +x /tmp/maam-smoke.sh
           sudo unshare -n /tmp/maam-smoke.sh
           find /tmp/maam-data -maxdepth 3 -type f | head -30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: multi-agent-account-manager-linux-x86_64
+          path: src-tauri/target/debug/multi-agent-account-manager
+          retention-days: 7
+

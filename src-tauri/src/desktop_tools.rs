@@ -3401,6 +3401,17 @@ mod tests {
   use super::*;
 
   #[test]
+  fn fork_step_cap_rejects_step_13_for_zero_and_excessive_limits() {
+    for (key, limit) in [("fork-cap-zero", 0u8), ("fork-cap-100", 100u8)] {
+      reset_chat_desktop_session(key);
+      for expected in 1..=12u8 {
+        assert_eq!(next_chat_desktop_step(key, limit), Some(expected));
+      }
+      assert_eq!(next_chat_desktop_step(key, limit), None);
+    }
+  }
+
+  #[test]
   fn desktop_schemas_cover_all_eight_tools() {
     let schemas = desktop_tool_schemas();
     let names: Vec<&str> = schemas
