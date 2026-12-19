@@ -3,7 +3,7 @@ name: Linux build (dummy-only trial)
 on:
   workflow_dispatch:
   push:
-    branches: [ci/linux-build, harden/fork-defaults, harden/stage1-strip, harden/dot-p3, harden/dot-p3-partials, harden/bridge-dummy, harden/stage2-approval]
+    branches: [ci/linux-build, harden/fork-defaults, harden/stage1-strip, harden/dot-p3, harden/dot-p3-partials, harden/bridge-dummy, harden/stage2-approval, harden/laptop-safe]
 
 permissions:
   contents: read

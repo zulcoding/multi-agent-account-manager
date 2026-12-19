@@ -3613,6 +3613,15 @@ pub fn enforce_fork_policy(settings: &mut AppSettings) {
   settings.auto_approve = false;
   settings.local_gateway.allow_lan = false;
   settings.browser_bridge.require_approval_for_sensitive = true;
+  // Laptop-safe build: dual-use surfaces disabled at policy boundary.
+  settings.computer_use.enabled = false;
+  settings.browser_bridge.enabled = false;
+  settings.local_mcp.enabled = false;
+  settings.local_gateway.enabled = false;
+  settings.relay_proxy.enabled = false;
+  settings.im_channels.clear();
+  settings.mcp_servers.clear();
+  settings.silent_sync_interval_mins = 0;
   settings.telemetry_enabled = false;
   settings.computer_use.approval_mode = ComputerUseApprovalMode::AlwaysAsk;
   settings.computer_use.allow_remote_control = false;
