@@ -1291,7 +1291,7 @@ impl SessionManager {
             },
           ],
         };
-        let rx = register_approval_waiter(approval_id.clone(), &summary);
+        let rx = register_approval_waiter(approval_id.clone(), &req.summary);
         let state_saved = if is_group {
           self
             .update_group_message_approval_state(

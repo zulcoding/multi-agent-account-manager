@@ -1063,7 +1063,16 @@ impl SessionManager {
     decision: &str,
   ) -> Result<ManagerSnapshot, String> {
     let clean_decision = decision.trim().to_string();
-    let delivered = crate::desktop_tools::resolve_pending_desktop_approval(approval_id, &clean_decision);
+    let bound_summary = {
+      let locked = self.inner.lock().await;
+      locked.store.cue_direct_chats.iter().flat_map(|c| &c.messages)
+        .chain(locked.store.group_chats.iter().flat_map(|g| &g.messages))
+        .find_map(|m| m.pending_approval.as_ref().filter(|a| a.approval_id == approval_id).map(|a| a.summary.clone()))
+    };
+    let delivered = match bound_summary {
+      Some(summary) => crate::desktop_tools::resolve_pending_desktop_approval_bound(approval_id, &clean_decision, &summary),
+      None => crate::desktop_tools::resolve_pending_desktop_approval(approval_id, &clean_decision),
+    };
     let snap_opt = {
       let mut locked = self.inner.lock().await;
       let mut changed = false;
