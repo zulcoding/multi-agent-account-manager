@@ -1043,6 +1043,20 @@ async fn handle_local_mcp_http(
   expected_token: &str,
 ) -> Result<(), String> {
   let (req_line, headers, body) = read_http_request(&mut stream).await?;
+  // Fork bridge auth: DNS-rebinding defense — Host must be loopback,
+  // browser Origin (if present) must be loopback/extension, never a website.
+  let host = headers.get("host").map(String::as_str).unwrap_or("");
+  let host_ok = ["127.0.0.1", "localhost", "[::1]"].iter().any(|h| host == *h || host.starts_with(&format!("{h}:")));
+  let origin = headers.get("origin").map(String::as_str).unwrap_or("");
+  let origin_ok = origin.is_empty()
+    || origin.starts_with("http://127.0.0.1")
+    || origin.starts_with("http://localhost")
+    || origin.starts_with("chrome-extension://")
+    || origin.starts_with("moz-extension://");
+  if !host_ok || !origin_ok {
+    let _ = write_http_response(&mut stream, "403 Forbidden", r#"{"error":"forbidden host/origin"}"#).await;
+    return Ok(());
+  }
   let auth_header = headers.get("authorization").map(String::as_str).unwrap_or("");
   let presented_token = auth_header
     .strip_prefix("Bearer ")
