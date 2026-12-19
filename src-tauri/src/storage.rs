@@ -3605,15 +3605,19 @@ fn validate_legacy_counts(raw: &Value, store: &AccountsStoreFile) -> Result<(), 
   Ok(())
 }
 
+/// Fork policy enforcement for old/explicit stored settings (Dot PR4 P2-1/P3).
+pub fn enforce_fork_policy(settings: &mut AppSettings) {
+  settings.telemetry_enabled = false;
+  settings.computer_use.approval_mode = ComputerUseApprovalMode::AlwaysAsk;
+  settings.computer_use.allow_remote_control = false;
+  if settings.computer_use.max_steps == 0 || settings.computer_use.max_steps > 12 {
+    settings.computer_use.max_steps = 12;
+  }
+}
+
 pub fn load_or_migrate_store(path: &Path) -> LoadedAccountsStore {
   let (storage, mut store, mut startup_notice) = AccountStorage::open(path);
-  // Fork policy enforcement for old/explicit stored settings (Dot PR4 P2-1):
-  store.settings.telemetry_enabled = false;
-  store.settings.computer_use.approval_mode = ComputerUseApprovalMode::AlwaysAsk;
-  store.settings.computer_use.allow_remote_control = false;
-  if store.settings.computer_use.max_steps == 0 || store.settings.computer_use.max_steps > 12 {
-    store.settings.computer_use.max_steps = 12;
-  }
+  enforce_fork_policy(&mut store.settings);
   let conflicts = detect_conflicts(&store.accounts);
   if !conflicts.is_empty() {
     store.last_committed = None;
@@ -3628,6 +3632,23 @@ mod tests {
     format_cue_role_uuid, migrate_from_value, parse_cue_role_uuid, GroupWorkflowMode, STORE_VERSION,
   };
   use serde_json::json;
+
+  #[test]
+  fn fork_policy_overrides_legacy_permissive_settings() {
+    let mut settings = super::AppSettings::default();
+    settings.telemetry_enabled = true;
+    settings.computer_use.approval_mode = super::ComputerUseApprovalMode::AutoAll;
+    settings.computer_use.allow_remote_control = true;
+    settings.computer_use.max_steps = 0;
+    super::enforce_fork_policy(&mut settings);
+    assert!(!settings.telemetry_enabled);
+    assert_eq!(settings.computer_use.approval_mode, super::ComputerUseApprovalMode::AlwaysAsk);
+    assert!(!settings.computer_use.allow_remote_control);
+    assert_eq!(settings.computer_use.max_steps, 12);
+    settings.computer_use.max_steps = 100;
+    super::enforce_fork_policy(&mut settings);
+    assert_eq!(settings.computer_use.max_steps, 12);
+  }
 
   #[test]
   fn migrate_proxy_url_accepts_camel_snake_and_malformed_types() {
