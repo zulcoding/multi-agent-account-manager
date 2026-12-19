@@ -1,4 +1,4 @@
-name: Linux build (dummy-only trial)
+name: Linux build
 
 on:
   workflow_dispatch:
@@ -13,14 +13,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Install Tauri Linux dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libpipewire-0.3-dev libspa-0.2-dev libdbus-1-dev libxkbcommon-dev libwayland-dev libgbm-dev libdrm-dev libegl1-mesa-dev mold xvfb xdotool dbus-x11 iproute2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -32,7 +32,7 @@ jobs:
           CARGO_BUILD_JOBS: "2"
           CARGO_PROFILE_DEV_DEBUG: "0"
           RUSTFLAGS: "-C link-arg=-fuse-ld=mold"
-        run: npm run tauri build -- --debug --no-bundle --config '{"bundle":{"externalBin":[]}}'
+        run: npm run tauri build -- --debug --bundles deb --config '{"bundle":{"externalBin":[]}}'
       - name: Fork policy regression tests
         env:
           CARGO_BUILD_JOBS: "2"
@@ -40,7 +40,7 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml fork_ -- --nocapture
       - name: Show built binary
         run: |
-          ls -lh src-tauri/target/debug/multi-agent-account-manager
+          ls -lh src-tauri/target/debug/multi-agent-account-manager src-tauri/target/debug/bundle/deb/*.deb
           file src-tauri/target/debug/multi-agent-account-manager
           sha256sum src-tauri/target/debug/multi-agent-account-manager
       - name: Offline smoke (unprivileged, no network, UI-ready assertion)
@@ -79,9 +79,9 @@ jobs:
           chmod +x /tmp/maam-smoke.sh
           sudo unshare -n /tmp/maam-smoke.sh
           find /tmp/maam-data -maxdepth 3 -type f | head -30
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: multi-agent-account-manager-linux-x86_64
-          path: src-tauri/target/debug/multi-agent-account-manager
+          path: src-tauri/target/debug/bundle/deb/*.deb
           retention-days: 7
 
