@@ -139,11 +139,8 @@ pub fn reset_chat_desktop_session(chat_key: &str) {
 pub fn next_chat_desktop_step(chat_key: &str, max_steps: u8) -> Option<u8> {
   let mut map = chat_sessions().lock().ok()?;
   let entry = map.entry(chat_key.to_string()).or_default();
-  if max_steps == 0 {
-    entry.step = entry.step.saturating_add(1);
-    return Some(entry.step);
-  }
-  let cap = max_steps.clamp(1, 100);
+  // Fork policy: 0 (old unlimited) and any large value cap at 12.
+  let cap = if max_steps == 0 { 12 } else { max_steps.min(12) };
   if entry.step >= cap {
     return None;
   }

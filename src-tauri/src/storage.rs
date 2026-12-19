@@ -3607,6 +3607,13 @@ fn validate_legacy_counts(raw: &Value, store: &AccountsStoreFile) -> Result<(), 
 
 pub fn load_or_migrate_store(path: &Path) -> LoadedAccountsStore {
   let (storage, mut store, mut startup_notice) = AccountStorage::open(path);
+  // Fork policy enforcement for old/explicit stored settings (Dot PR4 P2-1):
+  store.settings.telemetry_enabled = false;
+  store.settings.computer_use.approval_mode = ComputerUseApprovalMode::AlwaysAsk;
+  store.settings.computer_use.allow_remote_control = false;
+  if store.settings.computer_use.max_steps == 0 || store.settings.computer_use.max_steps > 12 {
+    store.settings.computer_use.max_steps = 12;
+  }
   let conflicts = detect_conflicts(&store.accounts);
   if !conflicts.is_empty() {
     store.last_committed = None;

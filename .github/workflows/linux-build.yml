@@ -19,7 +19,7 @@ jobs:
       - name: Install Tauri Linux dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libpipewire-0.3-dev libspa-0.2-dev libdbus-1-dev libxkbcommon-dev libwayland-dev libgbm-dev libdrm-dev libegl1-mesa-dev mold xvfb
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libpipewire-0.3-dev libspa-0.2-dev libdbus-1-dev libxkbcommon-dev libwayland-dev libgbm-dev libdrm-dev libegl1-mesa-dev mold xvfb xdotool dbus-x11 iproute2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -44,14 +44,31 @@ jobs:
           path: src-tauri/target/debug/multi-agent-account-manager
           retention-days: 7
 
-      - name: Offline smoke (fake HOME, no network namespace, no accounts)
+      - name: Offline smoke (unprivileged, no network, UI-ready assertion)
         run: |
           mkdir -p /tmp/maam-home /tmp/maam-data
-          set +e
-          sudo unshare -n bash -c 'HOME=/tmp/maam-home XDG_DATA_HOME=/tmp/maam-data XDG_CONFIG_HOME=/tmp/maam-home/.config timeout 20 xvfb-run -a src-tauri/target/debug/multi-agent-account-manager' > /tmp/maam-smoke.log 2>&1
-          code=$?
-          set -e
-          echo "smoke exit code: $code (124 = still running at timeout, expected for GUI)"
-          cat /tmp/maam-smoke.log || true
-          find /tmp/maam-home /tmp/maam-data -maxdepth 4 -type f | head -50
-          test "$code" = "124" -o "$code" = "0"
+          chmod 777 /tmp/maam-home /tmp/maam-data
+          cat > /tmp/maam-smoke.sh <<'EOS'
+          #!/bin/bash
+          set -u
+          ip link set lo up 2>/dev/null || true
+          exec setpriv --reuid=nobody --regid=nogroup --clear-groups env -i HOME=/tmp/maam-home XDG_DATA_HOME=/tmp/maam-data XDG_CONFIG_HOME=/tmp/maam-home/.config PATH=/usr/bin:/bin dbus-run-session -- bash -c '
+            Xvfb :99 -screen 0 1280x800x24 > /tmp/xvfb.log 2>&1 & export DISPLAY=:99; sleep 1; src-tauri/target/debug/multi-agent-account-manager > /tmp/maam-smoke.log 2>&1 &
+            pid=$!
+            ready=0
+            for i in $(seq 1 30); do
+              if [ -f /tmp/maam-data/com.ldjx.accountmanager/accounts.db ] && xdotool search --onlyvisible --name "." >/dev/null 2>&1; then ready=1; break; fi
+              kill -0 $pid 2>/dev/null || break
+              sleep 1
+            done
+            echo "ui_ready=$ready"
+            xdotool search --onlyvisible --name "." getwindowname %@ 2>/dev/null || true
+            kill -TERM $pid 2>/dev/null || true
+            wait $pid 2>/dev/null; echo "app_exit=$?"
+            cat /tmp/maam-smoke.log || true
+            test "$ready" = "1"
+          '
+          EOS
+          chmod +x /tmp/maam-smoke.sh
+          sudo unshare -n /tmp/maam-smoke.sh
+          find /tmp/maam-data -maxdepth 3 -type f | head -30
