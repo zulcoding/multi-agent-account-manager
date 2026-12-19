@@ -28,14 +28,14 @@ jobs:
       - name: Frontend dependencies
         run: npm ci
       - name: Build Tauri app for Linux (no bundle, no sing-box sidecar yet)
-        run: npm run tauri build -- --no-bundle --config '{"bundle":{"externalBin":[]}}'
+        run: npm run tauri build -- --debug --no-bundle --config '{"bundle":{"externalBin":[]}}'
       - name: Show built binary
         run: |
-          ls -lh src-tauri/target/release/multi-agent-account-manager
-          file src-tauri/target/release/multi-agent-account-manager
-          sha256sum src-tauri/target/release/multi-agent-account-manager
+          ls -lh src-tauri/target/debug/multi-agent-account-manager
+          file src-tauri/target/debug/multi-agent-account-manager
+          sha256sum src-tauri/target/debug/multi-agent-account-manager
       - uses: actions/upload-artifact@v4
         with:
           name: multi-agent-account-manager-linux-x86_64
-          path: src-tauri/target/release/multi-agent-account-manager
+          path: src-tauri/target/debug/multi-agent-account-manager
           retention-days: 7
