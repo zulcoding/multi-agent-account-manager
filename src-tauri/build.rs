@@ -212,7 +212,7 @@ fn inject_local_build_env() {
 }
 
 fn main() {
-  inject_local_build_env();
+  // Fork Stage 1: never inject DIEHAO/Pro env, never enable local extensions.
   if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios") {
     let out_dir = std::env::var("OUT_DIR").expect("missing OUT_DIR");
     let target = std::env::var("TARGET").expect("missing TARGET");
@@ -241,25 +241,6 @@ fn main() {
 
   let mut attributes = tauri_build::Attributes::new()
     .app_manifest(tauri_build::AppManifest::new().commands(APP_COMMANDS));
-
-  if std::path::Path::new("src/extensions_local/mod.rs").exists() {
-    println!("cargo:rustc-cfg=has_local_extensions");
-    if let Ok(raw) = std::fs::read_to_string("src/extensions_local/commands.txt") {
-      let refs: Vec<&'static str> = raw
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .map(|line| -> &'static str { Box::leak(line.to_string().into_boxed_str()) })
-        .collect();
-      if !refs.is_empty() {
-        let leaked: &'static [&'static str] = Box::leak(refs.into_boxed_slice());
-        attributes = attributes.plugin(
-          "pro",
-          tauri_build::InlinedPlugin::new().commands(leaked),
-        );
-      }
-    }
-  }
 
   tauri_build::try_build(attributes).expect("failed to run tauri-build");
 }
