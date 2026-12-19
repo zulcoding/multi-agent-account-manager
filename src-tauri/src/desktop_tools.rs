@@ -3447,6 +3447,14 @@ mod tests {
   }
 
   #[test]
+  fn fork_no_click_timeout_cleanup_removes_waiter() {
+    let id = format!("fork-timeout-{}", std::process::id());
+    let _rx = register_approval_waiter(id.clone(), "shell ls");
+    assert!(resolve_pending_desktop_approval(&id, "deny"));
+    assert!(!resolve_pending_desktop_approval(&id, "deny"));
+  }
+
+  #[test]
   fn fork_step_cap_rejects_step_13_for_zero_and_excessive_limits() {
     for (key, limit) in [("fork-cap-zero", 0u8), ("fork-cap-100", 100u8)] {
       reset_chat_desktop_session(key);

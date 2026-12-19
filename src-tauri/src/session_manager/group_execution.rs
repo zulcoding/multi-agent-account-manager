@@ -1398,7 +1398,6 @@ impl SessionManager {
                 let mid_in = mid_ap.clone();
                 Box::pin(async move {
                   let approval_id_cleanup = req.approval_id.clone();
-                  let approval_id_cleanup = req.approval_id.clone();
                   let rx = crate::desktop_tools::register_approval_waiter(req.approval_id.clone(), &req.summary);
                   let _ = mgr_in
                     .update_group_message_approval_state(
