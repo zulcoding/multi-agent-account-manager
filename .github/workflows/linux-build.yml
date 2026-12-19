@@ -32,7 +32,7 @@ jobs:
           CARGO_BUILD_JOBS: "2"
           CARGO_PROFILE_DEV_DEBUG: "0"
           RUSTFLAGS: "-C link-arg=-fuse-ld=mold"
-        run: npm run tauri build -- --debug --no-bundle --config '{"bundle":{"externalBin":[]}}'
+        run: npm run tauri build -- --debug --bundles deb --config '{"bundle":{"externalBin":[]}}'
       - name: Fork policy regression tests
         env:
           CARGO_BUILD_JOBS: "2"
@@ -40,7 +40,7 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml fork_ -- --nocapture
       - name: Show built binary
         run: |
-          ls -lh src-tauri/target/debug/multi-agent-account-manager
+          ls -lh src-tauri/target/debug/multi-agent-account-manager src-tauri/target/debug/bundle/deb/*.deb
           file src-tauri/target/debug/multi-agent-account-manager
           sha256sum src-tauri/target/debug/multi-agent-account-manager
       - name: Offline smoke (unprivileged, no network, UI-ready assertion)
@@ -82,6 +82,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: multi-agent-account-manager-linux-x86_64
-          path: src-tauri/target/debug/multi-agent-account-manager
+          path: src-tauri/target/debug/bundle/deb/*.deb
           retention-days: 7
 
