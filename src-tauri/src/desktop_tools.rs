@@ -62,10 +62,10 @@ pub struct DesktopToolOutput {
 }
 
 static DESKTOP_STOP_FLAG: AtomicBool = AtomicBool::new(false);
-static DESKTOP_APPROVAL_WAITERS: OnceLock<Mutex<HashMap<String, oneshot::Sender<String>>>> =
+static DESKTOP_APPROVAL_WAITERS: OnceLock<Mutex<HashMap<String, (oneshot::Sender<String>, std::time::Instant, String)>>> =
   OnceLock::new();
 
-fn approval_waiters() -> &'static Mutex<HashMap<String, oneshot::Sender<String>>> {
+fn approval_waiters() -> &'static Mutex<HashMap<String, (oneshot::Sender<String>, std::time::Instant, String)>> {
   DESKTOP_APPROVAL_WAITERS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -83,24 +83,48 @@ pub fn is_emergency_stopped() -> bool {
 }
 
 #[cfg_attr(not(desktop), allow(dead_code))]
-pub fn register_approval_waiter(approval_id: String) -> oneshot::Receiver<String> {
+pub fn fork_approval_binding(approval_id: &str, action_summary: &str) -> String {
+  use sha2::{Digest, Sha256};
+  let mut h = Sha256::new();
+  h.update(b"maam-fork-approval-v1\0");
+  h.update(approval_id.as_bytes());
+  h.update(b"\0");
+  h.update(action_summary.as_bytes());
+  format!("{:x}", h.finalize())
+}
+
+
+
+pub fn register_approval_waiter(approval_id: String, action_summary: &str) -> oneshot::Receiver<String> {
   let (tx, rx) = oneshot::channel();
+  // Stage 2 binding: single-use nonce (approval_id) + action binding hash + 5min expiry.
+  let binding = fork_approval_binding(&approval_id, action_summary);
   if let Ok(mut map) = approval_waiters().lock() {
-    map.insert(approval_id, tx);
+    map.insert(approval_id, (tx, std::time::Instant::now() + std::time::Duration::from_secs(300), binding));
   }
   rx
 }
 
+pub fn resolve_pending_desktop_approval_bound(approval_id: &str, decision: &str, action_summary: &str) -> bool {
+  let entry = approval_waiters().lock().ok().and_then(|mut map| map.remove(approval_id));
+  match entry {
+    Some((tx, deadline, binding))
+      if std::time::Instant::now() <= deadline
+        && binding == fork_approval_binding(approval_id, action_summary) =>
+    {
+      tx.send(decision.to_string()).is_ok()
+    }
+    _ => false,
+  }
+}
+
 pub fn resolve_pending_desktop_approval(approval_id: &str, decision: &str) -> bool {
-  let sender = approval_waiters()
-    .lock()
-    .ok()
-    .and_then(|mut map| map.remove(approval_id));
-  if let Some(tx) = sender {
-    let _ = tx.send(decision.to_string());
-    true
-  } else {
-    false
+  // Unbound path may only deny/cancel; allow requires bound summary verification.
+  if decision != "deny" { return false; }
+  let entry = approval_waiters().lock().ok().and_then(|mut map| map.remove(approval_id));
+  match entry {
+    Some((tx, deadline, _)) if std::time::Instant::now() <= deadline => tx.send(decision.to_string()).is_ok(),
+    _ => false,
   }
 }
 
@@ -1045,7 +1069,7 @@ pub fn parse_desktop_action_blocks(reply: &str) -> Vec<ParsedDesktopAction> {
 
 pub fn cancel_all_pending_desktop_approvals() {
   if let Ok(mut map) = approval_waiters().lock() {
-    for (_, tx) in map.drain() {
+    for (_, (tx, _, _)) in map.drain() {
       let _ = tx.send("deny".to_string());
     }
   }
@@ -3399,6 +3423,36 @@ pub async fn execute_desktop_tool(
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn fork_approval_binding_is_action_bound() {
+    assert_ne!(fork_approval_binding("id1", "shell rm"), fork_approval_binding("id1", "shell ls"));
+    assert_ne!(fork_approval_binding("id1", "shell ls"), fork_approval_binding("id2", "shell ls"));
+    assert_eq!(fork_approval_binding("id1", "shell ls").len(), 64);
+    // Same display text, different structured args must bind differently.
+    assert_ne!(fork_approval_binding("mcp", "{\"tool\":\"x\",\"args\":{\"a\":1}}"), fork_approval_binding("mcp", "{\"tool\":\"x\",\"args\":{\"a\":2}}"));
+  }
+
+  #[test]
+  fn fork_approval_resolver_rejects_mismatch_and_replay() {
+    let id = format!("fork-test-{}", std::process::id());
+    let mut rx = register_approval_waiter(id.clone(), "shell ls");
+    assert!(!resolve_pending_desktop_approval_bound(&id, "allow_once", "shell rm"));
+    assert!(rx.try_recv().is_err());
+    let mut rx2 = register_approval_waiter(id.clone(), "shell ls");
+    assert!(resolve_pending_desktop_approval_bound(&id, "allow_once", "shell ls"));
+    assert_eq!(rx2.try_recv().unwrap(), "allow_once");
+    assert!(!resolve_pending_desktop_approval_bound(&id, "allow_once", "shell ls"));
+    let _ = rx;
+  }
+
+  #[test]
+  fn fork_no_click_timeout_cleanup_removes_waiter() {
+    let id = format!("fork-timeout-{}", std::process::id());
+    let _rx = register_approval_waiter(id.clone(), "shell ls");
+    assert!(resolve_pending_desktop_approval(&id, "deny"));
+    assert!(!resolve_pending_desktop_approval(&id, "deny"));
+  }
 
   #[test]
   fn fork_step_cap_rejects_step_13_for_zero_and_excessive_limits() {
