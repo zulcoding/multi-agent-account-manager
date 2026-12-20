@@ -6,7 +6,7 @@
 >
 > **Linux build:** This fork builds a Linux `.deb` on Ubuntu 24.04 CI (`.github/workflows/linux-build.yml`): `multi-agent-account-manager_0.9.4_amd64.deb`, offline smoke verified (unprivileged, no network, PID-matched window). Install with `sudo apt install ./multi-agent-account-manager_0.9.4_amd64.deb` — apt pulls WebKitGTK (Tauri's Linux webview) automatically. No sing-box sidecar in the Linux bundle yet.
 >
-> **Fork hardening (simple, features kept):** Pro overlay activation, updater, author server, and telemetry are stripped/disabled — those were the unauditable trust-the-author risks. Computer-use, MCP, browser bridge, proxy, and sync stay, isolated: default off, opt-in per feature, AlwaysAsk approval, loopback + token for bridges, self-hosted sync option, own-proxy option. Accounts keep original behavior. Remote control hardening (per-device signing, no local-allow) is next.
+> **Fork hardening (simple, features kept):** Pro overlay activation, updater, author server, and telemetry are stripped/disabled — those were the unauditable trust-the-author risks. Computer-use, MCP, browser bridge, proxy, and sync stay, isolated: default off, opt-in per feature, AlwaysAsk approval, loopback + token for bridges, self-hosted sync option ([deploy on your own Cloudflare](docs/self-host-cloudflare.md)), own-proxy option. Accounts keep original behavior. Remote control hardening (per-device signing, no local-allow) is next.
 >
 > **Safety:** Do not use real/main accounts first. Try dummy accounts in a separate VM/user profile, keep dual-use features off until you opt in, and do not import cookies from your main browser. Official upstream binary remains not recommended (may include closed-source Pro extension).
 
